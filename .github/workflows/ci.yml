@@ -85,6 +85,28 @@ jobs:
           project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
           coverage-reports: coverage.xml
 
+  # ruff format on the Python files a pull request changes, as in haddock3
+  format:
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+
+      - uses: tj-actions/changed-files@24d32ffd492484c1d75e0c0b894501ddb9d30d62 # v47
+        id: changed-files
+        with:
+          files: |
+            **/*.py
+
+      - name: check formatting on changed files
+        if: steps.changed-files.outputs.any_changed == 'true'
+        run: uvx ruff format --check --diff ${{ steps.changed-files.outputs.all_changed_files }}
+
   build-docker:
     name: test if docker is buildable
     needs: [changes, test]
@@ -103,16 +125,17 @@ jobs:
     # One check summarising all jobs, also when they were skipped because the
     # pull request changes only *.md files.
     if: always()
-    needs: [changes, test, build-docker]
+    needs: [changes, test, format, build-docker]
     runs-on: ubuntu-latest
     steps:
       - name: all jobs passed
         run: |
-          echo 'test: ${{ needs.test.result }}, build-docker: ${{ needs.build-docker.result }}'
+          echo 'test: ${{ needs.test.result }}, format: ${{ needs.format.result }}, build-docker: ${{ needs.build-docker.result }}'
           test '${{ needs.changes.result }}' = success
           if [ '${{ needs.changes.outputs.code }}' = false ]; then
             echo 'The pull request changes only *.md files.'
             exit 0
           fi
           test '${{ needs.test.result }}' = success
+          test '${{ needs.format.result }}' = success
           test '${{ needs.build-docker.result }}' = success
