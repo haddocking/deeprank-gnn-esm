@@ -48,3 +48,8 @@ improve it, do not assume it is already optimal.
   features newer than 3.14.
 - Never create or push tags or releases unless explicitly asked: a tag
   publishes the Docker images and a release publishes the package on PyPI.
+- Format the Python files you change with `uvx ruff format <files>` before
+  committing: CI (`format` job) checks every changed `*.py` file. Do not
+  reformat files you do not change; when a change touches a file that is not
+  formatted yet, put the reformatting in its own commit.
+
