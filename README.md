@@ -140,6 +140,10 @@ pdb_id,scored_pairs,mean_fnat,std_fnat,min_fnat
 1B6C,1,0.359,0.000,0.359
 ```
 
+The `pdb_id` of a model of an ensemble is its name from the
+`REMARK ... MODEL <n> FROM <name>` line when the file has one (as in HADDOCK
+ensembles, e.g. `cluster_1_model_1`), otherwise `<file>_model<i>` (`i` from 0).
+
 By default all intermediate files (renumbered PDB, per-chain embeddings,
 per-pair PDBs, graph/prediction hdf5) live in a temporary directory that's
 removed once the run finishes. Pass `--output-dir` to keep them around for
