@@ -71,6 +71,12 @@ def deeprank_pipeline(pdb_files, num_cores, workspace_path):
 
         pdb_inputs.append(pdb_input)
 
+    ## Model names (from REMARK lines or <file>_model<i>) name the output rows
+    ## and the per-pair files, so they must be unique across all inputs
+    names = [p.model_name(m) for p in pdb_inputs for m in p.models]
+    if len(set(names)) != len(names):
+        raise ValueError("The models of the input PDB files must have unique names.")
+
     ## Generate embeddings for every unique sequence across all inputs
     ## (one ESM model load, one batch pass) and materialize one .pt file
     ## per model/chain label for graph generation
