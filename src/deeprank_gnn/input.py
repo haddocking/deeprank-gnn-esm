@@ -61,9 +61,16 @@ class PDBInput:
     FASTA/embedding generation, and per-model materialization for graph
     generation."""
 
-    def __init__(self, structure: Structure.Structure, name: str):
+    def __init__(
+        self,
+        structure: Structure.Structure,
+        name: str,
+        remark_names: dict[int, str] | None = None,
+    ):
         self.structure = structure
         self.name = name
+        # MODEL serial number -> name from its REMARK ... MODEL <n> FROM <name> line
+        self.remark_names = remark_names or {}
         self._multi_fasta = MultiFasta()  # set by to_multi_fasta()
 
     @classmethod
@@ -71,7 +78,30 @@ class PDBInput:
         """Parse a PDB file into a PDBInput."""
         parser = PDBParser(QUIET=True)
         structure = parser.get_structure(pdb_file_path.stem, pdb_file_path)
-        return cls(structure=structure, name=pdb_file_path.stem)
+        return cls(
+            structure=structure,
+            name=pdb_file_path.stem,
+            remark_names=cls._read_remark_names(pdb_file_path),
+        )
+
+    @staticmethod
+    def _read_remark_names(pdb_file_path: Path) -> dict[int, str]:
+        """Model names of the REMARK lines of an ensemble, e.g. HADDOCK's
+        "REMARK     MODEL 1 FROM cluster_1_model_1.pdb" or CAPRI's
+        "REMARK  4      MODEL     9 FROM Target331/<name>.pdb"."""
+        names = {}
+        with open(pdb_file_path) as f:
+            for line in f:
+                if line.startswith("REMARK") and "MODEL" in line and "FROM" in line:
+                    parts = line.split()
+                    try:
+                        serial = int(parts[parts.index("MODEL") + 1])
+                    except (IndexError, ValueError):
+                        continue
+                    name = parts[-1].split("/")[-1].replace(".pdb", "")
+                    if name:
+                        names[serial] = name
+        return names
 
     @property
     def models(self) -> list:
@@ -82,7 +112,10 @@ class PDBInput:
         return len(self.models) > 1
 
     def model_name(self, model) -> str:
-        """Root name used for a given model's FASTA/embedding/PDB entries."""
+        """Root name used for a given model's FASTA/embedding/PDB entries: the
+        name of its REMARK line if any, else <file>_model<i> for an ensemble."""
+        if model.serial_num in self.remark_names:
+            return self.remark_names[model.serial_num]
         return f"{self.name}_model{model.id}" if self.is_ensemble else self.name
 
     def renumber(self) -> "PDBInput":
@@ -104,7 +137,7 @@ class PDBInput:
         converted = Counter()
 
         for model in self.structure:
-            new_model = Model.Model(model.id)
+            new_model = Model.Model(model.id, model.serial_num)
 
             for chain in model:
                 new_chain = Chain(chain.id)

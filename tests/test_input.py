@@ -71,6 +71,46 @@ class TestPDBInputEnsemble(unittest.TestCase):
         self.assertEqual(self.pdb_input.model_name(model1), "synth_model1")
 
 
+def _write_ensemble(path: Path, remarks: bool) -> Path:
+    lines = []
+    for n in (1, 2):
+        if remarks:
+            lines.append(f"REMARK     MODEL {n} FROM cluster_{n}_model_1.pdb\n")
+        lines.append(f"MODEL {n:8d}\n")
+        for chain in "AB":
+            lines.append(
+                f"ATOM      1  CA  ALA {chain}   1    {0.0:8.3f}{0.0:8.3f}{0.0:8.3f}"
+                f"  1.00  0.00           C\n"
+            )
+        lines.append("ENDMDL\n")
+    path.write_text("".join(lines))
+    return path
+
+
+class TestModelNames(unittest.TestCase):
+    def test_model_names_from_remark_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for remarks, names in (
+                (True, ["cluster_1_model_1", "cluster_2_model_1"]),
+                (False, ["ens_model0", "ens_model1"]),
+            ):
+                pdb_file = _write_ensemble(Path(tmp) / "ens.pdb", remarks)
+                pdb_input = PDBInput.from_file(pdb_file).renumber()
+                self.assertEqual(
+                    [pdb_input.model_name(m) for m in pdb_input.models], names
+                )
+
+    def test_duplicate_model_names_are_refused(self):
+        from deeprank_gnn.main import deeprank_pipeline
+
+        with tempfile.TemporaryDirectory() as tmp:
+            files = [_write_ensemble(Path(tmp) / f"{n}.pdb", True) for n in "ab"]
+            workspace = Path(tmp) / "ws"
+            workspace.mkdir()
+            with self.assertRaisesRegex(ValueError, "unique names"):
+                deeprank_pipeline(files, 1, workspace)
+
+
 class TestRenumber(unittest.TestCase):
     def test_renumber_closes_gaps(self):
         structure = _make_structure([{"A": "MKTAYI"}])
