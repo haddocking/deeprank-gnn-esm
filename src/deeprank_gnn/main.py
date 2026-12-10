@@ -16,12 +16,8 @@ from deeprank_gnn.sequence import MultiFasta
 
 parser = argparse.ArgumentParser(
     formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-parser.add_argument(
-    "pdb_files",
-    nargs="+",
-    help="Path(s) to the PDB file(s)."
-    )
+)
+parser.add_argument("pdb_files", nargs="+", help="Path(s) to the PDB file(s).")
 parser.add_argument(
     "--num_cores",
     type=int,
@@ -50,7 +46,7 @@ def validate_input_pdbs(input_pdb_files):
 
 def validate_ncores(num_cores, nb_pairs):
     """Make sure at least one core is used and optimize based on query."""
-    # Optimize based on query
+    # Optimize based on query
     ncores = min(num_cores, MAX_cores, nb_pairs)
     # Make sure there is at least one core used
     return max(1, ncores)
@@ -149,7 +145,7 @@ def main():
             args.pdb_files,
             num_cores=args.num_cores,
             output_dir=args.output_dir,
-            )
+        )
     except ValueError as e:
         parser.error(str(e))
 
