@@ -87,6 +87,10 @@ The GitHub workflow (`.github/workflows/ci.yml`) runs on every pull request:
 the unit tests on Linux (x86_64 and ARM) and macOS with Python 3.10 and 3.14,
 the end-to-end tests on Linux with Python 3.14, and the build of the CPU and
 GPU Docker images. Run the tests locally before pushing.
+The `format` job checks that the Python files a pull request changes are
+formatted with `ruff format` (as in haddock3): run `uvx ruff format <changed
+files>` before pushing. Most files are not formatted yet, so the first change
+to a file reformats all of it: keep that in its own commit.
 These jobs are skipped when a pull request changes only `*.md` files;
 `ci-passed` then still reports success.
 
