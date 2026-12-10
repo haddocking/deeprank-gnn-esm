@@ -174,6 +174,34 @@ class TestRenumber(unittest.TestCase):
             pdb_input.to_multi_fasta().sequences["synth.A"].sequence, "MKTXAYI"
         )
 
+    def test_renumber_converts_modified_amino_acids_to_their_parent(self):
+        structure = _make_structure([{"B": "GGCLVK"}])
+        chain = Chain.Chain("A")
+        atoms = {
+            "MSE": ("N", "CA", "C", "O", "CB", "CG", "SE", "CE"),
+            "HYP": ("N", "CA", "C", "O", "CB", "CG", "CD", "OD1"),
+            "SEP": ("N", "CA", "C", "O", "CB", "OG", "P"),
+        }
+        for i, (resname, names) in enumerate(atoms.items(), start=1):
+            res = Residue.Residue((f"H_{resname}", i, " "), resname, "")
+            for name in names:
+                element = "SE" if name == "SE" else name[0]
+                res.add(Atom.Atom(name, np.zeros(3), 20.0, 1.0, " ", name, 1, element))
+            chain.add(res)
+        structure[0].add(chain)
+
+        pdb_input = PDBInput(structure, name="synth").renumber()
+
+        mse, hyp, sep = pdb_input.models[0]["A"]
+        self.assertEqual((mse.id[0], mse.get_resname()), (" ", "MET"))
+        self.assertEqual([a.get_id() for a in mse if a.element == "S"], ["SD"])
+        self.assertEqual(hyp.get_resname(), "PRO")
+        self.assertNotIn("OD1", hyp)
+        self.assertEqual((sep.id[0], sep.get_resname()), ("H_SEP", "SEP"))
+        self.assertEqual(
+            pdb_input.to_multi_fasta().sequences["synth.A"].sequence, "MPX"
+        )
+
     def test_renumber_drops_chains_without_amino_acids(self):
         structure = _make_structure([{"A": "MKTAYI", "B": "GGCLVK"}])
         water_chain = Chain.Chain("W")

@@ -3,6 +3,7 @@ data structure carried through the DeepRank-GNN-esm prediction pipeline."""
 
 import logging
 import shutil
+from collections import Counter
 from itertools import combinations
 from pathlib import Path
 
@@ -15,6 +16,44 @@ from Bio.PDB.Polypeptide import is_aa
 from deeprank_gnn.sequence import MultiFasta, Sequence
 
 log = logging.getLogger(__name__)
+
+# Modified amino acids converted to their parent residue, only those whose chemistry
+# is conserved: {name: (parent, {atom: parent atom})}. Others (e.g. the phosphorylated
+# SEP, TPO, PTR) are kept: they are "X" for ESM-2 and left out of the graph.
+MODIFIED_TO_PARENT = {
+    "MSE": ("MET", {"SE": "SD"}),
+    "SEC": ("CYS", {"SE": "SG"}),
+    **{name: ("HIS", {}) for name in ("HSD", "HSE", "HSP", "HID", "HIE", "HIP")},
+    "CYX": ("CYS", {}),
+    **{name: ("LYS", {}) for name in ("MLY", "M3L", "MLZ")},
+    "HYP": ("PRO", {}),
+}
+
+# Heavy atoms of the parent residues; other heavy atoms of a converted residue
+# (e.g. the methyl groups of MLY) are dropped
+PARENT_HEAVY_ATOMS = {
+    "MET": {"N", "CA", "C", "O", "OXT", "CB", "CG", "SD", "CE"},
+    "CYS": {"N", "CA", "C", "O", "OXT", "CB", "SG"},
+    "HIS": {"N", "CA", "C", "O", "OXT", "CB", "CG", "ND1", "CD2", "CE1", "NE2"},
+    "LYS": {"N", "CA", "C", "O", "OXT", "CB", "CG", "CD", "CE", "NZ"},
+    "PRO": {"N", "CA", "C", "O", "OXT", "CB", "CG", "CD"},
+}
+
+
+def to_parent_residue(residue) -> None:
+    """Convert a residue of MODIFIED_TO_PARENT to its parent residue, in place."""
+    parent, renamed = MODIFIED_TO_PARENT[residue.get_resname()]
+    for atom in list(residue):
+        name = renamed.get(atom.get_id(), atom.get_id())
+        if atom.element != "H" and name not in PARENT_HEAVY_ATOMS[parent]:
+            residue.detach_child(atom.get_id())
+        elif name != atom.get_id():
+            residue.detach_child(atom.get_id())
+            atom.id = atom.name = name
+            atom.fullname = f" {name:<3}"
+            atom.element = name[0]
+            residue.add(atom)
+    residue.resname = parent
 
 
 class PDBInput:
@@ -85,15 +124,17 @@ class PDBInput:
 
         Only amino acids are kept: waters, ions and ligands would otherwise
         end up as "X" in the chain sequence and change the ESM embeddings.
-        Modified amino acids, known or not, are kept (as "X"); a residue
-        counts as an amino acid when its name is a known (modified) amino
-        acid or it has the N, CA and C backbone atoms. Chains left without
-        amino acids are dropped."""
+        A residue counts as an amino acid when its name is a known (modified)
+        amino acid or it has the N, CA and C backbone atoms. Modified amino
+        acids of MODIFIED_TO_PARENT become their parent residue; the others
+        are kept as "X" and left out of the graph. Chains left without amino
+        acids are dropped."""
         log.info(f"Renumbering structure {self.name}.")
 
         new_structure = Structure.Structure("renumbered_structure")
         removed_residues = 0
         removed_chains = set()
+        converted = Counter()
 
         for model in self.structure:
             new_model = Model.Model(model.id, model.serial_num)
@@ -108,6 +149,11 @@ class PDBInput:
                         continue
                     res = res.copy()
                     h, num, ins = res.id
+                    name = res.get_resname()
+                    if name in MODIFIED_TO_PARENT:
+                        to_parent_residue(res)
+                        converted[f"{name}->{res.get_resname()}"] += 1
+                        h = " "
                     res.id = (h, residue_number, ins)
                     new_chain.add(res)
                     residue_number += 1
@@ -123,6 +169,13 @@ class PDBInput:
             log.warning(
                 f"Removed {removed_residues} non-amino-acid residue(s) (waters, "
                 f"ions, ligands) from structure {self.name}."
+            )
+        if converted:
+            log.info(
+                f"Converted modified amino acid(s) to their parent residue in "
+                f"structure {self.name}: "
+                + ", ".join(f"{name} ({n})" for name, n in sorted(converted.items()))
+                + "."
             )
         if removed_chains:
             log.warning(

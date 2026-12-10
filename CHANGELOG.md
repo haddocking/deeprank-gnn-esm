@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Models of an ensemble with `REMARK ... MODEL <n> FROM <name>` lines (e.g. HADDOCK) are named after them, as in DeepRank-Ab, instead of `<file>_model<i>` (#55).
+- Modified amino acids whose chemistry is conserved (MSE, SEC, HSD/HSE/HSP/HID/HIE/HIP, CYX, MLY/M3L/MLZ, HYP) are converted to their parent residue, so they are no longer "X" for ESM-2 and missing from the graph (#47).
 
 ## v2.0.2
 
