@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Modified amino acids whose chemistry is conserved (MSE, SEC, HSD/HSE/HSP/HID/HIE/HIP, CYX, MLY/M3L/MLZ, HYP) are converted to their parent residue, so they are no longer "X" for ESM-2 and missing from the graph (#47).
+
 ## v2.0.2
 
 - Refactor `main()` to ease the use as a library. Divided the command line interface entry point `main()` into two functions: `main()` -> `run_predictions()`. The first one (`main()`) reads the command line arguments from the user, and gives, use argparse to load it, and send it to the `run_predictions()` function ([#50](https://github.com/haddocking/deeprank-gnn-esm/pull/50)).
