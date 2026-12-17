@@ -1,6 +1,6 @@
 [project]
 name = "deeprank-gnn-esm"
-version = "2.1.1"
+version = "2.1.2"
 description = "Graph Network for protein-protein interface including language model features"
 authors = [{ name = "Xiaotong Xu" }, { email = "x.xu1@uu.nl" }]
 maintainers = [{ name = "BonvinLab" }, { email = "bonvinlab.support@uu.nl" }]
@@ -8,7 +8,10 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10,<3.15"
 dependencies = [
-  "torch>=1.13.0",
+  # cap torch below 2.16: 2.16 removed torch.jit.script, which torch-geometric
+  # still calls at import, so importing deeprank_gnn fails (haddock3 #1847).
+  # Lift the cap once a torch-geometric release supports torch 2.16.
+  "torch>=1.13.0,<2.16",
   "torch-geometric>=2.3.0",
   "numpy>=1.24.0",
   "scipy>=1.10.0",
