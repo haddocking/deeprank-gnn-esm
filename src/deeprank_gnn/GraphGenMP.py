@@ -97,14 +97,18 @@ class GraphHDF5(object):
             graphs = self.get_all_graphs(pdbs, pssm, ref, outfile, use_tqdm, biopython)
 
         else:
-
             if not os.path.isdir(tmpdir):
                 os.mkdir(tmpdir)
-            
+
             pool = mp.Pool(nproc)
             part_process = partial(
-                self._pickle_one_graph, pssm=pssm, ref=ref, tmpdir=tmpdir, biopython=biopython)
-            pool.map(part_process, pdbs) 
+                self._pickle_one_graph,
+                pssm=pssm,
+                ref=ref,
+                tmpdir=tmpdir,
+                biopython=biopython,
+            )
+            pool.map(part_process, pdbs)
 
             # get graph names
             graph_names = [os.path.join(tmpdir, f) for f in os.listdir(tmpdir)]
@@ -129,7 +133,7 @@ class GraphHDF5(object):
                         GraphHDF5._remove_partial_graph(f5, g)
                     f.close()
                     os.remove(name)
-            #print("Graphs added to the HDF5 file")
+            # print("Graphs added to the HDF5 file")
 
         # add embedding to the hdf5 file
 
@@ -140,7 +144,6 @@ class GraphHDF5(object):
 
         # add embedding to the hdf5 file
         self._add_embedding(outfile=outfile, pdbs=pdbs, embedding_path=embedding_path)
-
 
     def get_all_graphs(self, pdbs, pssm, ref, outfile, use_tqdm=True, biopython=False):
 
@@ -179,7 +182,6 @@ class GraphHDF5(object):
 
         # get the graph
         try:
-
             g = ResidueGraph(pdb=name, pssm=pssm[name], biopython=biopython)
 
             if ref is not None:
@@ -232,30 +234,32 @@ class GraphHDF5(object):
                 else:
                     raise FileNotFoundError("PSSM file for " + mol_name + " not found")
         return pssm
-    
+
     @staticmethod
     def _add_embedding(outfile, pdbs, embedding_path):
-        f = h5py.File(outfile, 'r+')
+        f = h5py.File(outfile, "r+")
         mols = f.keys()
         for mol in mols:
-            residues = f[mol]['nodes'][()]
+            residues = f[mol]["nodes"][()]
             embedding_tersor = torch.empty(len(residues), 1280)
             pdb_file = [i for i in pdbs if mol in i][0]
             for i in range(len(residues)):
                 chainID = residues[i][0].decode()
                 resID = residues[i][1].decode()
-                pt_name = mol + '.' + chainID + '.pt'
+                pt_name = mol + "." + chainID + ".pt"
                 pt_path = os.path.join(embedding_path, pt_name)
-                #res_number = int(resID) - GraphHDF5._get_starting_res(pdb_file, chainID) 
+                # res_number = int(resID) - GraphHDF5._get_starting_res(pdb_file, chainID)
                 res_number = int(resID)
                 try:
-                    embedding = torch.load(pt_path)["representations"][33][res_number - 1]
+                    embedding = torch.load(pt_path)["representations"][33][
+                        res_number - 1
+                    ]
                     embedding_tersor[i] = embedding
                 except:
                     embedding_tersor[i] = torch.zeros(1280)
-            #assert not torch.all(torch.eq(embedding_tersor, 0))
-            f.create_dataset(f'/{mol}/node_data/embedding', data=embedding_tersor)
-        print(f'Embedding added to the {outfile} file')
+            # assert not torch.all(torch.eq(embedding_tersor, 0))
+            f.create_dataset(f"/{mol}/node_data/embedding", data=embedding_tersor)
+        print(f"Embedding added to the {outfile} file")
         f.close()
 
     '''
