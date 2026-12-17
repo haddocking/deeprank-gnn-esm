@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.1
+
+- Graph generation is done in batches so at most `batch_size` (default 500) model graph pickles sit on disk at
+  once; peak disk no longer grows with the number of models, which exhausted the filesystem on large ensembles
+  (`No space left on device`). The resulting graphs are unchanged (#59).
+
 ## v2.1.0
 
 - Models of an ensemble with `REMARK ... MODEL <n> FROM <name>` lines (e.g. HADDOCK) are named after them, as in DeepRank-Ab, instead of `<file>_model<i>` (#55).
